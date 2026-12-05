@@ -255,6 +255,7 @@ body.ready .cta svg{animation:nudge 2.4s 3s ease-in-out infinite}
 .chips{position:relative;display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;scrollbar-width:none;padding-bottom:6px;overscroll-behavior-x:contain}
 .chips::-webkit-scrollbar{display:none}
 .chips a{flex:none;min-height:42px;display:inline-flex;align-items:center;color:var(--muted);text-decoration:none;font-size:14px;padding:6px 13px;border-radius:999px;transition:color .3s;white-space:nowrap;position:relative;z-index:1}
+.chips a[hidden],.item[hidden]{display:none}
 .chips a.on{color:var(--ink);font-weight:700}
 .pill{position:absolute;top:0;height:calc(100% - 6px);background:var(--gold);border-radius:999px;transition:left .45s var(--spring),width .45s var(--spring);z-index:0}
 .unit{font-size:12px;color:var(--muted);text-align:center;margin:4px 0 0}
@@ -290,10 +291,11 @@ body.ready .cta svg{animation:nudge 2.4s 3s ease-in-out infinite}
 .soldout{font-weight:700;color:var(--gold);border:1px solid var(--gold-deep)}
 .item.off .name,.item.off .price{opacity:.42}
 .item.off .price{text-decoration:line-through;text-decoration-thickness:1px}
-.item.dim{opacity:.22}
-.item.pick{background:rgba(220,187,128,.07)}
-.item.pick::before{content:"";position:absolute;right:-8px;top:12px;bottom:12px;width:2px;background:var(--gold);border-radius:2px}
-.empty{text-align:center;color:var(--muted);padding:40px 0}
+#menu:not(.searching) .item.dim{opacity:.22}
+#menu:not(.searching) .item.pick{background:rgba(220,187,128,.07)}
+#menu:not(.searching) .item.pick::before{content:"";position:absolute;right:-8px;top:12px;bottom:12px;width:2px;background:var(--gold);border-radius:2px}
+.empty{text-align:center;color:var(--muted);margin:0}
+.empty:not(:empty){margin-top:10px}
 
 /* add-to-list button: a plus that turns into the count */
 .add{position:relative;width:36px;height:36px;border-radius:50%;border:1px solid var(--line-2);background:transparent;color:var(--gold);cursor:pointer;display:grid;place-items:center;padding:0;
@@ -485,23 +487,25 @@ footer{text-align:center;padding-block:56px 20px;display:grid;justify-items:cent
   </section>
 
   <section class="tools" aria-label="جستجو و حال‌وهوا">
-    <div class="search">
-      <input id="q" type="search" placeholder="جستجو در منو… مثلاً لاته" autocomplete="off" enterkeyhint="search" aria-label="جستجو در منو">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    </div>
     <div>
+      <div class="search">
+        <input id="q" type="search" placeholder="جستجوی آیتم یا دسته… مثلاً لاته" autocomplete="off" enterkeyhint="search" aria-label="جستجوی آیتم یا دسته در منو" aria-controls="menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      </div>
+      <p class="empty" id="empty" role="status"></p>
+    </div>
+    <div id="moodTools">
       <p class="mood-q">امروز چی دلت می‌خواد؟</p>
       <div class="mood-row" id="moods"></div>
     </div>
   </section>
 
-  <nav class="bar" aria-label="دسته‌های منو">
+  <nav class="bar" id="categoryBar" aria-label="دسته‌های منو">
     <div class="chips" id="chips"><span class="pill" id="pill"></span></div>
   </nav>
-  <p class="unit">قیمت‌ها به هزار تومان است · با <b style="color:var(--gold)">+</b> به لیست خودت اضافه کن</p>
+  <p class="unit" id="priceUnit">قیمت‌ها به هزار تومان است · با <b style="color:var(--gold)">+</b> به لیست خودت اضافه کن</p>
 
   <main id="menu"></main>
-  <p class="empty" id="empty" hidden>چیزی پیدا نشد. یک کلمه‌ی دیگر امتحان کن.</p>
 
   <footer>
     <section class="visit" aria-labelledby="visitH">
@@ -697,7 +701,7 @@ function render(data){
         ITEMS.set(key, {n: it.n, d: it.d, p: it.p, cat: c.fa});
         const canAdd = !it.off && it.p != null;
         return `
-        <li class="item${it.off ? " off" : ""}" data-m="${esc((it.m || []).join(" "))}" data-s="${esc(it.n)} ${esc(it.d)} ${esc(c.fa)}">
+        <li class="item${it.off ? " off" : ""}" data-m="${esc((it.m || []).join(" "))}">
           <span class="name">${esc(it.n)}${it.tag ? `<span class="tag">${esc(it.tag)}</span>` : ""}${it.new && !it.off ? `<span class="new">جدید</span>` : ""}${it.off ? `<span class="soldout">تمام شد</span>` : ""}${it.d ? `<small>${esc(it.d)}</small>` : ""}</span>
           <span class="dots"></span>
           ${it.p == null ? `<span class="price ask">قیمت روز</span>` : `<span class="price">${fa(it.p)}</span>`}
@@ -709,13 +713,11 @@ function render(data){
   chips.querySelectorAll("a").forEach(a => a.remove());
   chips.insertAdjacentHTML("beforeend", MENU.map(c => `<a href="#${esc(c.id)}" data-id="${esc(c.id)}">${esc(c.fa)}</a>`).join(""));
   links = [...chips.querySelectorAll("a")];
-  current = MENU[0] ? MENU[0].id : "";
   document.querySelectorAll(".chapter").forEach(s => io.observe(s));
-  setActive(current);
   renderBento();
   renderFresh();
   loadTray();
-  fitEnd();
+  applySearch();
   if (data.updated) {
     try { $("updated").textContent = "آخرین به‌روزرسانی قیمت‌ها: " + new Intl.DateTimeFormat("fa-IR", {year:"numeric", month:"long", day:"numeric"}).format(new Date(data.updated)); } catch (e) {}
   }
@@ -764,7 +766,9 @@ let barTouchUntil = 0, lastCentred = "";
 chips.addEventListener("scroll", () => { if (Date.now() < barTouchUntil) barTouchUntil = Date.now() + 2500; }, {passive:true});
 function setActive(id, force){
   links.forEach(a => a.classList.toggle("on", a.dataset.id === id));
-  const a = links.find(l => l.dataset.id === id); if (!a) return;
+  const a = links.find(l => !l.hidden && l.dataset.id === id);
+  pill.hidden = !a;
+  if (!a) { lastCentred = ""; return; }
   pill.style.left = a.offsetLeft + "px"; pill.style.width = a.offsetWidth + "px";
   if (!force && (id === lastCentred || Date.now() < barTouchUntil)) return;
   lastCentred = id;
@@ -788,7 +792,12 @@ function goTo(id){
   scrollTo({top: sec.getBoundingClientRect().top + scrollY - BAR_OFFSET + 2, behavior: reduce ? "auto" : "smooth"});
 }
 chips.addEventListener("click", e => { const a = e.target.closest("a[data-id]"); if (!a) return; e.preventDefault(); goTo(a.dataset.id); });
-$("bento").addEventListener("click", e => { const a = e.target.closest("a[data-id]"); if (!a) return; e.preventDefault(); goTo(a.dataset.id); });
+$("bento").addEventListener("click", e => {
+  const a = e.target.closest("a[data-id]"); if (!a) return;
+  e.preventDefault();
+  if (q.value) { q.value = ""; applySearch(); }
+  goTo(a.dataset.id);
+});
 $("cta").addEventListener("click", e => { e.preventDefault(); scrollTo({top: $("bentoSec").getBoundingClientRect().top + scrollY - 18, behavior: reduce ? "auto" : "smooth"}); });
 $("bento").addEventListener("pointermove", e => {
   const t = e.target.closest(".tile"); if (!t) return;
@@ -804,8 +813,8 @@ function onScroll(){
   ring.style.strokeDashoffset = 138.2 * (1 - k);
   topBtn.classList.toggle("show", scrollY > 600);
   if (!MENU.length || Date.now() < lockUntil) return;
-  let id = MENU[0].id;
-  for (const c of MENU) { const el = document.getElementById(c.id); if (el && el.offsetParent && el.getBoundingClientRect().top < BAR_OFFSET + 40) id = c.id; }
+  let id = links.find(link => !link.hidden)?.dataset.id || "";
+  for (const c of MENU) { const el = document.getElementById(c.id); if (el && !el.hidden && el.getBoundingClientRect().top < BAR_OFFSET + 40) id = c.id; }
   if (id !== current) { current = id; setActive(id); }
 }
 addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, {passive:true});
@@ -816,19 +825,41 @@ document.fonts && document.fonts.ready.then(() => setActive(current));
 topBtn.addEventListener("click", () => scrollTo({top:0, behavior: reduce ? "auto" : "smooth"}));
 
 /* ===== search ===== */
-const norm = s => s.replace(/[ي]/g, "ی").replace(/[ك]/g, "ک").replace(/[‌\s]+/g, " ").replace(/[ً-ْ]/g, "").trim().toLowerCase();
+const norm = text => (text || "").normalize("NFD").replace(/[\u0300-\u036fً-ْ]/g, "").replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/[‌\s·-]+/g, " ").trim().toLowerCase();
 const q = $("q"), empty = $("empty");
-q.addEventListener("input", () => {
-  const v = norm(q.value); let any = false;
-  document.querySelectorAll(".chapter").forEach(sec => {
-    let has = false;
-    sec.querySelectorAll(".item").forEach(li => { const ok = !v || norm(li.dataset.s).includes(v); li.hidden = !ok; has ||= ok; });
-    sec.hidden = !has; any ||= has;
-    if (has) sec.classList.add("seen");
+function applySearch(){
+  if (!MENU.length) return;
+  const query = norm(q.value);
+  const compactQuery = query.replace(/ /g, "");
+  const matches = text => norm(text).replace(/ /g, "").includes(compactQuery);
+  let first = "";
+  MENU.forEach((category, index) => {
+    const section = $(category.id);
+    const sectionMatch = matches(category.fa) || matches(category.en) || matches((category.en || "").split("·").reverse().join(" "));
+    let hasMatch = false;
+    section.querySelectorAll(".item").forEach((row, itemIndex) => {
+      const item = category.items[itemIndex];
+      row.hidden = !!query && !(sectionMatch || matches(item.n) || matches(item.d));
+      hasMatch ||= !row.hidden;
+    });
+    section.hidden = links[index].hidden = !hasMatch;
+    if (hasMatch) first ||= category.id;
+    if (query && hasMatch) section.classList.add("seen");
   });
-  empty.hidden = any;
-  links.forEach(a => a.hidden = document.getElementById(a.dataset.id).hidden);
-  fitEnd(); setActive(current);
+  const message = query && !first ? "هیچ آیتم یا دسته‌ای پیدا نشد. عبارت دیگری امتحان کن." : "";
+  if (empty.textContent !== message) empty.textContent = message;
+  $("moodTools").hidden = !!query;
+  $("categoryBar").hidden = $("priceUnit").hidden = !first;
+  menu.classList.toggle("searching", !!query);
+  if (query || !current || $(current).hidden) current = first;
+  fitEnd(); setActive(current, true);
+}
+q.addEventListener("input", applySearch);
+q.addEventListener("keydown", event => {
+  if (event.key !== "Enter" || event.isComposing || !norm(q.value) || !current) return;
+  event.preventDefault();
+  q.blur();
+  goTo(current);
 });
 
 /* ===== mood picker ===== */
